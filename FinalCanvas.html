@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Kusama × Murakami</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #eee;
+    margin: 20px;
+}
+
+canvas {
+    border: 1px solid #000;
+}
+
+/* Cube styles */
+.cube-container {
+  perspective: 600px;
+  width: 150px;
+  height: 150px;
+  margin-top: 10px;
+}
+.cube {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 1s;
+  cursor: pointer;
+}
+.cube-face {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+}
+.front  { transform: rotateY(0deg) translateZ(75px); }
+.right  { transform: rotateY(90deg) translateZ(75px); }
+.back   { transform: rotateY(180deg) translateZ(75px); }
+.left   { transform: rotateY(-90deg) translateZ(75px); }
+.cube-face img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 1px dashed red;
+}
+
+/* Flip card styles */
+.flip-card-container {
+  perspective: 1000px;
+  margin-top: 20px;
+}
+
+.flip-card {
+  width: 150px;
+  height: 220px;
+  cursor: pointer;
+}
+
+.flip-card-inner {
+  width: 120%;
+  height: 100%;
+  position: relative;
+  transition: transform 0.8s;
+  transform-style: preserve-3d;
+}
+
+.flip-card-front, .flip-card-back {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  backface-visibility: hidden;
+  border: 1px dashed red;
+  overflow: auto;
+}
+
+.flip-card-front img, .flip-card-back img {
+  width: auto;
+  justify-content: center; /* horizontal center */
+  align-items: center;
+  height: 105%;
+  display: block;
+}
+
+.flip-card-back {
+  transform: rotateY(180deg);
+}
+
+/* Layout */
+.container {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+#siteWatermark {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none; /* allows clicking through it */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 30px;
+  color: rgba(0,0,0,0.05);
+  z-index: 9999;
+  transform: rotate(-30deg);
+  white-space: nowrap;
+  user-select: none;
+  overflow: hidden;
+}
+
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Canvas Section -->
+  <div>
+    <h4>Generative Art Canvas (500 × 500)</h4>
+    <canvas id="myCanvas" width="500" height="500"></canvas>
+    <br><br>
+    <button onclick="onKusamaClick()">Kusama Polkadots</button>
+    <button onclick="onMurakamiClick()">Murakami Flowers</button>
+    <button onclick="onYanaseClick()">Yanase Anpanman</button>
+    <button onclick="clearCanvas()">Clear</button>
+  </div>
+
+  <!-- Cube Section -->
+  <div style="max-width: 300px;">
+    <h4>Character / Art Info</h4>
+    <p id="description">Click a button to see the description here.</p>
+
+    <fieldset>
+      <legend>Exhibition / Extra Visuals</legend>
+      <div class="cube-container">
+        <div class="cube" id="cube">
+          <div class="cube-face front"><img src="./photos/nophotos.jpg" alt="Front"></div>
+          <div class="cube-face right"><img src="./photos/nophotos.jpg" alt="Right"></div>
+          <div class="cube-face back"><img src="./photos/nophotos.jpg" alt="Back"></div>
+          <div class="cube-face left"><img src="./photos/nophotos.jpg" alt="Left"></div>
+        </div>
+      </div>
+      <p id="cubeDesc">Click the cube to see the image description.</p>
+    </fieldset>
+  </div>
+
+  <!-- Flip Card -->
+  <div class="flip-card-container">
+    <div class="flip-card" id="flipCard">
+      <div class="flip-card-inner" id="flipCardInner">
+        <div class="flip-card-front" id="cardFront">
+          <img src="./photos/no person.jpg" alt="Front">
+        </div>
+        <div class="flip-card-back" id="cardBack">
+          <img src="./photos/nophotos.jpg" alt="Back">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Place this anywhere inside <body> -->
+<div id="siteWatermark"></div>
+
+
+</div>
+
+<script>
+    function setSiteWatermark() {
+  const now = new Date();
+  const timestamp = now.toLocaleString(); // e.g., 1/5/2026, 18:15:42
+  document.getElementById("siteWatermark").innerText = `Azzra Rienov Fahlivi @ ${timestamp}`;
+}
+
+// Set it once on load
+setSiteWatermark();
+
+// Optional: update every minute/second if you want a live timestamp
+setInterval(setSiteWatermark, 1000);
+
+/* Flip card */
+const flipCardInner = document.getElementById("flipCardInner");
+const cardFrontImg = document.querySelector("#cardFront img");
+const cardBackImg = document.querySelector("#cardBack img");
+
+flipCardInner.parentElement.addEventListener("click", () => {
+  flipCardInner.style.transform = flipCardInner.style.transform === "rotateY(180deg)" ? "rotateY(0deg)" : "rotateY(180deg)";
+});
+
+/* Canvas */
+const canvas = document.getElementById("myCanvas");
+const ctx = canvas.getContext("2d");
+const W = canvas.width;
+const H = canvas.height;
+const desc = document.getElementById("description");
+
+/* Cube */
+const cube = document.getElementById("cube");
+const cubeDesc = document.getElementById("cubeDesc");
+let rotationY = 0;
+let currentFolder = "";
+
+// Cube face descriptions
+const folderData = {
+  kusama: ["Infinite Love (SFMOMA, 2024)", "Infinity Mirror Room,Tokyo", "You, Me and the Balloons (Manchester, 2023)", "Infinity Mirror Room,Tokyo"],
+  murakami: ["JAPONISME: Cognitive Revolution (2024-2025)", "Kawaii Summer Vacation (2025)", "Still Lifes with Flowers (2023)", "An Arrow through History (2022)"],
+  yanase: ["The Origin of Anpanman (Tokyo, 2023)", "Life is a Game of Pleasing (Kumamoto, 2025)", "Takashi Yanase Exhibition (Kyoto, 2025)", "Anpanman & Fairy Tales (Hiroshima, 2025)"]
+};
+
+/* Set cube images */
+function setCubeImages(folder) {
+  currentFolder = folder;
+  const faces = cube.querySelectorAll(".cube-face img");
+  faces[0].src = folder + "doll.jpg";
+  faces[1].src = folder + "doll1.jpg";
+  faces[2].src = folder + "doll2.jpg";
+  faces[3].src = folder + (folder.includes("kusama")?"doll1.jpg":"doll3.jpg");
+  
+
+  rotationY = 0;
+  cube.style.transform = `rotateY(${rotationY}deg)`;
+  const key = folder.replace("./photos/", "").replace("/", "");
+  cubeDesc.innerText = folderData[key][0];
+}
+
+/* Cube rotate */
+cube.addEventListener("click", () => {
+  rotationY -= 90;
+  cube.style.transform = `rotateY(${rotationY}deg)`;
+  const index = ((rotationY / 90) % 4 + 4) % 4;
+  const key = currentFolder.replace("./photos/", "").replace("/", "");
+  cubeDesc.innerText = folderData[key][index];
+});
+
+/* Buttons */
+function onKusamaClick() {
+  drawKusama();
+  setCubeImages("./photos/kusama/");
+  cardFrontImg.src = "./photos/kusama/polcadot1.jpg";
+  cardBackImg.src = "./photos/kusama/polcadot2.jpg";
+  flipCardInner.style.transform = "rotateY(0deg)";
+}
+
+function onMurakamiClick() {
+  drawMurakamiFlowers();
+  setCubeImages("./photos/murakami/");
+  cardFrontImg.src = "./photos/murakami/flower1.jpg";
+  cardBackImg.src = "./photos/murakami/flower2.jpg";
+  flipCardInner.style.transform = "rotateY(0deg)";
+}
+
+function onYanaseClick() {
+  drawAnpanmanButton();
+  setCubeImages("./photos/yanase/");
+  cardFrontImg.src = "./photos/yanase/anpaman1.jpg";
+  cardBackImg.src = "./photos/yanase/anpaman2.jpg";
+  flipCardInner.style.transform = "rotateY(0deg)";
+}
+
+/* Canvas drawing functions */
+function drawKusama() {
+  clearCanvas();
+  const backgrounds = ["#FFD400", "#FF2A2A", "#FF69B4"];
+  const bg = backgrounds[Math.floor(Math.random() * backgrounds.length)];
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const dots = [];
+  while (dots.length < 140) {
+    const r = Math.random() * 22 + 6;
+    const x = Math.random() * (W - r * 2) + r;
+    const y = Math.random() * (H - r * 2) + r;
+    if (dots.every(d => Math.hypot(x - d.x, y - d.y) > r + d.r + 4)) dots.push({ x, y, r });
+  }
+
+  ctx.fillStyle = "#000";
+  dots.forEach(d => { ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill(); });
+  desc.innerText = "Kusama Polkadots: Inspired by Yayoi Kusama.";
+}
+
+function drawMurakamiFlowers() { clearCanvas(); ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H); const flowerCount=28, baseMinDistance=90; const petalColors=["#FF69B4","#FFD400","#3A86FF","#4CAF50","#F77F00","#6A0572"]; const flowers=[]; function isFarEnough(x,y,minDist){return flowers.every(f=>Math.hypot(f.x-x,f.y-y)>=minDist);} let tries=0; while(flowers.length<flowerCount && tries<1500){ const scale=Math.random()*0.5+0.75; const minDist=baseMinDistance*scale; const x=Math.random()*(W-120)+60; const y=Math.random()*(H-120)+60; if(isFarEnough(x,y,minDist)) flowers.push({x,y,scale,color:petalColors[Math.floor(Math.random()*petalColors.length)],mouthColor:Math.random()<0.5?"#f2eb0c":"#A9A9A9"}); tries++; } flowers.forEach(f=>{ const {x,y,scale,color,mouthColor}=f; const petalCount=6, petalRadius=26*scale, petalOffset=46*scale, centerRadius=20*scale; for(let i=0;i<petalCount;i++){ const angle=(Math.PI*2/petalCount)*i; const px=x+Math.cos(angle)*petalOffset; const py=y+Math.sin(angle)*petalOffset; ctx.beginPath(); ctx.arc(px,py,petalRadius,0,Math.PI*2); ctx.fillStyle=color; ctx.fill(); ctx.strokeStyle="#000"; ctx.lineWidth=2*scale; ctx.stroke(); } ctx.beginPath(); ctx.arc(x,y,centerRadius,0,Math.PI*2); ctx.fillStyle="#FFFACD"; ctx.fill(); ctx.strokeStyle="#000"; ctx.lineWidth=2*scale; ctx.stroke(); ctx.beginPath(); ctx.arc(x-7*scale,y-5*scale,3*scale,0,Math.PI*2); ctx.arc(x+7*scale,y-5*scale,3*scale,0,Math.PI*2); ctx.fillStyle="#000"; ctx.fill(); ctx.beginPath(); ctx.moveTo(x-8*scale,y+6*scale); ctx.quadraticCurveTo(x,y+16*scale,x+8*scale,y+6*scale); ctx.closePath(); ctx.fillStyle=mouthColor; ctx.fill(); ctx.strokeStyle="#000"; ctx.lineWidth=1.5*scale; ctx.stroke(); }); desc.innerText="Murakami Flowers: Playful smiling flowers in vibrant colors, inspired by Takashi Murakami."; }
+function drawAnpanmanButton() {
+    clearCanvas();
+
+    // Background (Kusama vibe)
+    ctx.fillStyle = "#FFD400"; // yellow
+    ctx.fillRect(0, 0, W, H);
+
+    const faces = [];
+    const faceCount = 140;
+
+    function isFarEnough(x, y, r) {
+        return faces.every(f =>
+            Math.hypot(x - f.x, y - f.y) > r + f.r + 6
+        );
+    }
+
+    let attempts = 0;
+    while (faces.length < faceCount && attempts < 5000) {
+        const r = Math.random() * 14 + 10; // size variation
+        const x = Math.random() * (W - r * 2) + r;
+        const y = Math.random() * (H - r * 2) + r;
+
+        if (isFarEnough(x, y, r)) {
+            faces.push({ x, y, r });
+        }
+        attempts++;
+    }
+
+    faces.forEach(f => drawAnpanmanFace(f.x, f.y, f.r));
+    desc.innerText = "Yanase Anpanman: A canvas full of cheerful Anpanman faces. Each face has big cheeks, a gentle smile, and cute eyebrows — perfect for a playful polkadot pattern.";
+}
+
+function drawAnpanmanFace(x, y, r) {
+    ctx.save();
+
+    // Face (bread)
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = "#D8A15D";
+    ctx.fill();
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Eyes
+    ctx.beginPath();
+    ctx.arc(x - r * 0.25, y - r * 0.1, r * 0.08, 0, Math.PI * 2);
+    ctx.arc(x + r * 0.25, y - r * 0.1, r * 0.08, 0, Math.PI * 2);
+    ctx.fillStyle = "#000";
+    ctx.fill();
+
+    // Eyebrows (above eyes, reversed smile)
+ctx.beginPath();
+
+// LEFT eyebrow
+ctx.arc(
+    x - r * 0.25,     // left eye center
+    y - r * 0.35,     // higher than before
+    r * 0.15,         // width
+    Math.PI * 1.15,   // start angle
+    Math.PI * 1.85    // end angle
+);
+
+// RIGHT eyebrow
+ctx.arc(
+    x + r * 0.25,
+    y - r * 0.35,
+    r * 0.15,
+    Math.PI * 1.15,
+    Math.PI * 1.85
+);
+
+ctx.strokeStyle = "#000";
+ctx.lineWidth = 1.2;
+ctx.stroke();
+
+    // Nose
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.12, 0, Math.PI * 2);
+    ctx.fillStyle = "#E53935";
+    ctx.fill();
+    ctx.stroke();
+
+    // Bigger cheeks (touching the mouth)
+// LEFT cheek
+ctx.beginPath();
+ctx.arc(x - r * 0.4, y + r * 0.18, r * 0.2, 0, Math.PI * 2);
+ctx.fillStyle = "#FF5252";
+ctx.fill();
+ctx.strokeStyle = "#000";
+ctx.lineWidth = 1.2;
+ctx.stroke();
+
+// RIGHT cheek
+ctx.beginPath();
+ctx.arc(x + r * 0.4, y + r * 0.18, r * 0.2, 0, Math.PI * 2);
+ctx.fillStyle = "#FF5252";
+ctx.fill();
+ctx.stroke();
+
+    // Gentle smile (lip only, no open mouth)
+ctx.beginPath();
+ctx.arc(
+    x,
+    y + r * 0.28,   // position
+    r * 0.28,       // smile width
+    0,
+    Math.PI,
+    false
+);
+ctx.strokeStyle = "#000";
+ctx.lineWidth = 1.5;
+ctx.stroke();
+
+    ctx.restore();
+}
+
+function clearCanvas() {
+  // 1. Clear canvas
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0, 0, W, H);
+
+  // 2. Reset main description
+  desc.innerText = "Canvas cleared. Click a button to see the art.";
+
+  // 3. Reset cube
+  const faces = cube.querySelectorAll(".cube-face img");
+  faces.forEach(img => {
+    img.src = "./photos/nophotos.jpg";
+  });
+
+  rotationY = 0;
+  cube.style.transform = "rotateY(0deg)";
+  cubeDesc.innerText = "Click the cube to see the image description.";
+  currentFolder = "";
+
+  // 4. Reset flip card
+  cardFrontImg.src = "./photos/no person.jpg";
+  cardBackImg.src = "./photos/nophotos.jpg";
+  flipCardInner.style.transform = "rotateY(0deg)";
+}
+
+</script>
+</body>
+</html>
